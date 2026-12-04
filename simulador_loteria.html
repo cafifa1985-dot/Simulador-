@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador Interativo de Loteria (1 a 60)</title>
+<style>
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { background-color: #13151a; color: #f1f3f5; margin: 0; padding: 16px; display: flex; justify-content: center; }
+  .app { width: 100%; max-width: 480px; background: #1c1f26; border-radius: 16px; padding: 16px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+  .top-panel { background: #0c0e17; border-radius: 12px; padding: 14px; margin-bottom: 14px; border: 1px solid #262b38; }
+  .bars-and-meta { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+  .bars { display: flex; gap: 10px; align-items: flex-end; height: 64px; flex: 1; }
+  .bar-col { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 1; }
+  .bar { width: 100%; max-width: 18px; background: #eab308; border-radius: 3px 3px 0 0; transition: height 0.25s; }
+  .bar-lbl { font-size: 11px; color: #9ca3af; }
+  .meta-box { width: 140px; font-size: 12px; color: #9ca3af; }
+  .meta-row { display: flex; justify-content: space-between; margin-bottom: 4px; }
+  .progress { height: 6px; background: #2d3343; border-radius: 4px; overflow: hidden; margin-bottom: 8px; }
+  .progress-fill { height: 100%; background: #ef4444; transition: width 0.25s; }
+  .hint { font-size: 11px; color: #6b7280; margin-top: 10px; line-height: 1.4; }
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; background: #232732; padding: 12px 8px; border-radius: 12px; margin-bottom: 14px; }
+  .kpi-title { font-size: 12px; color: #9ca3af; margin-bottom: 4px; }
+  .kpi-val { font-size: 18px; font-weight: 700; }
+  .kpi-val.green { color: #22c55e; }
+  .control-box { margin-bottom: 14px; }
+  .slider-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 14px; }
+  input[type="range"] { width: 100%; accent-color: #3b82f6; cursor: pointer; }
+  .actions { display: flex; gap: 8px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+  .actions-lbl { font-size: 13px; color: #9ca3af; margin-right: 4px; }
+  button { border: none; border-radius: 20px; padding: 9px 14px; font-size: 13px; font-weight: 600; cursor: pointer; transition: transform 0.1s, opacity 0.2s; }
+  button:active { transform: scale(0.97); }
+  .btn-surp { background: #2d3343; color: #f3f4f6; }
+  .btn-sim { background: #2563eb; color: #fff; }
+  .btn-sim100 { background: #1d4ed8; color: #fff; }
+  .btn-reset { background: #2d3343; color: #f87171; }
+  .grid-title { font-size: 14px; font-weight: 600; margin-bottom: 10px; color: #e5e7eb; }
+  .grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; background: #161920; padding: 10px; border-radius: 12px; }
+  .num { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; background: #262b36; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: 2px solid transparent; user-select: none; transition: all 0.15s; }
+  .num.selected { background: #3b82f6; color: #fff; }
+  .num.drawn { border-color: #eab308; color: #facc15; }
+  .num.hit { background: #22c55e; color: #fff; border-color: #ffffff; box-shadow: 0 0 8px rgba(34, 197, 94, 0.6); }
+  .legend { display: flex; justify-content: space-around; font-size: 11px; color: #9ca3af; margin-top: 12px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: middle; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top-panel">
+    <div class="bars-and-meta">
+      <div class="bars" id="barsContainer"></div>
+      <div class="meta-box">
+        <div class="meta-row"><span>Ímpares</span><strong id="oddCount" style="color:#fff">0</strong></div>
+        <div class="progress"><div class="progress-fill" id="oddBar" style="width:50%"></div></div>
+        <div class="meta-row"><span>Média do Bilhete:</span><strong id="avgVal" style="color:#fff">0.0</strong></div>
+      </div>
+    </div>
+    <div class="hint">
+      • Toque nas dezenas do volante abaixo para personalizar seu palpite.<br>
+      • Máximo acerto simultâneo detectado: <strong id="maxHit" style="color:#eab308">0 números</strong>.
+    </div>
+  </div>
+
+  <div class="kpis">
+    <div>
+      <div class="kpi-title">Tamanho Jogo</div>
+      <div class="kpi-val" id="gameSizeKpi">6 nºs</div>
+    </div>
+    <div>
+      <div class="kpi-title">Acertos Agora</div>
+      <div class="kpi-val green" id="hitsNowKpi">0 acertos</div>
+    </div>
+    <div>
+      <div class="kpi-title">Simulações</div>
+      <div class="kpi-val" id="simCountKpi">0</div>
+    </div>
+  </div>
+
+  <div class="control-box">
+    <div class="slider-header">
+      <span>Quantidade de Números no Volante</span>
+      <strong id="sliderLabel">6 nºs</strong>
+    </div>
+    <input type="range" id="sizeSlider" min="6" max="15" value="6">
+  </div>
+
+  <div class="actions">
+    <span class="actions-lbl">Ações:</span>
+    <button class="btn-surp" onclick="surpresinha()">Surpresinha</button>
+    <button class="btn-sim" onclick="simular(1)">Sortear 1x</button>
+    <button class="btn-sim100" onclick="simular(100)">Simular +100x</button>
+    <button class="btn-reset" onclick="zerar()">Zerar</button>
+  </div>
+
+  <div class="grid-title">Painel Volante Interativo (Escolha de 1 a 60)</div>
+  <div class="grid" id="volante"></div>
+
+  <div class="legend">
+    <span><i class="dot" style="background:#3b82f6"></i>Seu Jogo</span>
+    <span><i class="dot" style="border:2px solid #eab308"></i>Sorteado</span>
+    <span><i class="dot" style="background:#22c55e;border:1px solid #fff"></i>Acerto</span>
+  </div>
+</div>
+
+<script>
+  let targetSize = 6;
+  let selected = new Set([4, 17, 22, 39, 51, 60]);
+  let drawn = new Set();
+  let simCount = 0;
+  let maxHit = 0;
+
+  const volanteEl = document.getElementById('volante');
+  const sliderEl = document.getElementById('sizeSlider');
+
+  for (let i = 1; i <= 60; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'num';
+    cell.textContent = i;
+    cell.id = 'n-' + i;
+    cell.onclick = () => toggleNum(i);
+    volanteEl.appendChild(cell);
+  }
+
+  sliderEl.oninput = (e) => {
+    targetSize = parseInt(e.target.value, 10);
+    document.getElementById('sliderLabel').textContent = targetSize + ' nºs';
+    while (selected.size > targetSize) {
+      const last = Array.from(selected).pop();
+      selected.delete(last);
+    }
+    if (selected.size < targetSize) {
+      while (selected.size < targetSize) {
+        selected.add(Math.floor(Math.random() * 60) + 1);
+      }
+    }
+    render();
+  };
+
+  function toggleNum(n) {
+    if (selected.has(n)) {
+      selected.delete(n);
+    } else {
+      if (selected.size >= targetSize) {
+        const first = selected.values().next().value;
+        selected.delete(first);
+      }
+      selected.add(n);
+    }
+    render();
+  }
+
+  function randomPick(count) {
+    const pool = Array.from({length: 60}, (_, i) => i + 1);
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    return new Set(pool.slice(0, count));
+  }
+
+  function surpresinha() {
+    selected = randomPick(targetSize);
+    render();
+  }
+
+  function simular(times) {
+    for (let t = 0; t < times; t++) {
+      drawn = randomPick(6);
+      simCount++;
+      let hits = 0;
+      selected.forEach(n => { if (drawn.has(n)) hits++; });
+      if (hits > maxHit) maxHit = hits;
+    }
+    render();
+  }
+
+  function zerar() {
+    drawn.clear();
+    simCount = 0;
+    maxHit = 0;
+    render();
+  }
+
+  function render() {
+    let hits = 0;
+    let odds = 0;
+    let sum = 0;
+    const sortedSel = Array.from(selected).sort((a, b) => a - b);
+
+    sortedSel.forEach(n => {
+      if (n % 2 !== 0) odds++;
+      sum += n;
+    });
+
+    for (let i = 1; i <= 60; i++) {
+      const el = document.getElementById('n-' + i);
+      el.className = 'num';
+      const isSel = selected.has(i);
+      const isDrw = drawn.has(i);
+      if (isSel && isDrw) {
+        el.classList.add('hit');
+        hits++;
+      } else if (isSel) {
+        el.classList.add('selected');
+      } else if (isDrw) {
+        el.classList.add('drawn');
+      }
+    }
+
+    document.getElementById('gameSizeKpi').textContent = selected.size + ' nºs';
+    document.getElementById('hitsNowKpi').textContent = hits + ' acertos';
+    document.getElementById('simCountKpi').textContent = simCount;
+    document.getElementById('maxHit').textContent = maxHit + ' números';
+    document.getElementById('oddCount').textContent = odds;
+    document.getElementById('oddBar').style.width = (selected.size ? (odds / selected.size) * 100 : 0) + '%';
+    document.getElementById('avgVal').textContent = (selected.size ? (sum / selected.size).toFixed(1) : '0.0');
+
+    const barsContainer = document.getElementById('barsContainer');
+    barsContainer.innerHTML = '';
+    sortedSel.slice(0, 8).forEach(n => {
+      const h = Math.max(10, Math.round((n / 60) * 48));
+      barsContainer.innerHTML += `<div class="bar-col"><div class="bar" style="height:${h}px"></div><span class="bar-lbl">${n}</span></div>`;
+    });
+  }
+
+  simular(1);
+</script>
+</body>
+</html>
